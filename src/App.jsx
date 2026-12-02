@@ -38,7 +38,7 @@ export default function Dashboard() {
           getReadings(),
           getRooms(),
         ]);
-  
+
         setReadings(
           readingsData.map((r) => ({
             ...r,
@@ -46,7 +46,7 @@ export default function Dashboard() {
             rhPercent: Number(r.rhPercent),
           }))
         );
-  
+
         setRooms([
           { id: 'all', room: 'SHOW ALL' },
           ...roomsData.filter((r) => r.room !== 'SHOW ALL'),
@@ -60,24 +60,88 @@ export default function Dashboard() {
     load();
   }, []);
 
+  const roomColors = {
+    KC243: '#46827C',
+    KC267: '#42344F',
+    KC269: '#375738',
+    KC252: '#825F46',
+    KCTEST: '#59183F',
+  };
+
   const switchView = (event) => {
     setView(event.target.value);
   }
 
-  const filteredReadings = 
+  const filteredReadings =
     view === 'SHOW ALL' ? readings : readings.filter((reading =>
       reading.room === view
-    ))
+    ));
+
+  // Group readings by room
+  const readingsByRoom = filteredReadings.reduce((groups, reading) => {
+    if (!groups[reading.room]) {
+      groups[reading.room] = [];
+    }
+
+    groups[reading.room].push(reading);
+    return groups;
+  }, {});
+
+  // Get all unique timestamps and sort them
+  const timestamps = [...new Set(
+    filteredReadings.map(reading => reading.timestamp)
+  )].sort((a, b) => new Date(a) - new Date(b));
+
+  // Format timestamps for chart labels
+  const labels = timestamps.map(timestamp => fmtTime(timestamp));
+
+  // Create temperature datasets (one line per room)
+  const temperatureDatasets = Object.entries(readingsByRoom).map(
+    ([room, roomReadings]) => ({
+      label: room,
+      data: timestamps.map(timestamp => {
+        const reading = roomReadings.find(r =>
+          r.timestamp === timestamp
+        );
+  
+        return reading ? reading.tempF : null;
+      }),
+      borderColor: roomColors[room] || 'rgb(100, 100, 100)',
+      backgroundColor: roomColors[room] || 'rgb(100, 100, 100)',
+      showLine: true,
+      tension: 0,
+      pointRadius: 2,
+    })
+  );
+
+  // Create humidity datasets (one line per room)
+  const humidityDatasets = Object.entries(readingsByRoom).map(
+    ([room, roomReadings]) => ({
+      label: room,
+      data: timestamps.map(timestamp => {
+        const reading = roomReadings.find(r =>
+          r.timestamp === timestamp
+        );
+
+        return reading ? reading.rhPercent : null;
+      }),
+      borderColor: roomColors[room] || 'rgb(100, 100, 100)',
+      backgroundColor: roomColors[room] || 'rgb(100, 100, 100)',
+      showLine: true,
+      tension: 0,
+      pointRadius: 2,
+    })
+  );
 
   const data = filteredReadings.map(reading =>
     <ViewReadingItem
-        key={reading.id}
-        room={reading.room}
-        tempF={reading.tempF}
-        rhPercent={reading.rhPercent}
-        timestamp={reading.timestamp}
+      key={reading.id}
+      room={reading.room}
+      tempF={reading.tempF}
+      rhPercent={reading.rhPercent}
+      timestamp={reading.timestamp}
     />
-  )
+  );
 
   if (loading) return <p>Loading readings…</p>;
   if (error) return <p>Error loading data: {error.message}</p>;
@@ -98,43 +162,65 @@ export default function Dashboard() {
           </select>
         </form>
       </section>
+
       <div className="main">
-        <section className="charts"> 
-          <Line 
+        <section className="charts">
+
+          {/* Temperature Chart */}
+          <Line
             data={{
-              labels: filteredReadings.map(reading => fmtTime(reading.timestamp)),
-              datasets: [
-                {
-                  label: 'Temperature (°F)',
-                  data: filteredReadings.map(reading => reading.tempF)
+              labels: labels,
+              datasets: temperatureDatasets,
+            }}
+            options={{
+              responsive: true,
+              spanGaps: true,
+              plugins: {
+                title: {
+                  display: true,
+                  text: 'Temperature by Room'
                 },
-              ]
+                legend: {
+                  display: true
+                }
+              },
             }}
           />
-          <Line 
+
+          {/* Humidity Chart */}
+          <Line
             data={{
-              labels: filteredReadings.map(reading => fmtTime(reading.timestamp)),
-              datasets: [
-                {
-                  label: 'Humidity (%)',
-                  data: filteredReadings.map(reading => reading.rhPercent)
+              labels: labels,
+              datasets: humidityDatasets,
+            }}
+            options={{
+              responsive: true,
+              spanGaps: true,
+              plugins: {
+                title: {
+                  display: true,
+                  text: 'Humidity by Room'
                 },
-              ]
+                legend: {
+                  display: true
+                }
+              },
             }}
           />
+
         </section>
 
         <section className="readings-table">
-        <table className="table-header">
-          <tbody>
-            <tr>
-              <td style={{border: "none", width: "40%"}}>Timestamp</td>
-              <td style={{border: "none", width: "20%"}}>Location</td>
-              <td style={{border: "none", width: "20%"}}>Temp (F)</td>
-              <td style={{border: "none", width: "20%"}}>Humidity (%)</td>
-            </tr>
-          </tbody>
-        </table>
+          <table className="table-header">
+            <tbody>
+              <tr>
+                <td style={{ border: "none", width: "40%" }}>Timestamp</td>
+                <td style={{ border: "none", width: "20%" }}>Location</td>
+                <td style={{ border: "none", width: "20%" }}>Temp (F)</td>
+                <td style={{ border: "none", width: "20%" }}>Humidity (%)</td>
+              </tr>
+            </tbody>
+          </table>
 
           {data.toReversed()}
         </section>
