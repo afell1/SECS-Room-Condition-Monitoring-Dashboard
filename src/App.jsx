@@ -1,7 +1,6 @@
 import "./App.css";
 import ViewReadingItem from "./components/RoomInfo.jsx";
-import { readings, rooms } from "./data.js";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -13,6 +12,7 @@ import {
   Tooltip,
   Legend
 } from "chart.js";
+import { getReadings, getRooms, fmtTime } from "./lib/data.js";
 
 ChartJS.register(
   CategoryScale,
@@ -26,6 +26,40 @@ ChartJS.register(
 
 export default function Dashboard() {
   const [view, setView] = useState('SHOW ALL');
+  const [readings, setReadings] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const [readingsData, roomsData] = await Promise.all([
+          getReadings(),
+          getRooms(),
+        ]);
+  
+        setReadings(
+          readingsData.map((r) => ({
+            ...r,
+            tempF: Number(r.tempF),
+            rhPercent: Number(r.rhPercent),
+          }))
+        );
+  
+        setRooms([
+          { id: 'all', room: 'SHOW ALL' },
+          ...roomsData.filter((r) => r.room !== 'SHOW ALL'),
+        ]);
+      } catch (err) {
+        setError(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, []);
+
   const switchView = (event) => {
     setView(event.target.value);
   }
@@ -44,6 +78,9 @@ export default function Dashboard() {
         timestamp={reading.timestamp}
     />
   )
+
+  if (loading) return <p>Loading readings…</p>;
+  if (error) return <p>Error loading data: {error.message}</p>;
 
   return (
     <div>
@@ -65,7 +102,7 @@ export default function Dashboard() {
         <section className="charts"> 
           <Line 
             data={{
-              labels: filteredReadings.map(reading => reading.timestamp),
+              labels: filteredReadings.map(reading => fmtTime(reading.timestamp)),
               datasets: [
                 {
                   label: 'Temperature (°F)',
@@ -76,7 +113,7 @@ export default function Dashboard() {
           />
           <Line 
             data={{
-              labels: filteredReadings.map(reading => reading.timestamp),
+              labels: filteredReadings.map(reading => fmtTime(reading.timestamp)),
               datasets: [
                 {
                   label: 'Humidity (%)',
@@ -88,14 +125,16 @@ export default function Dashboard() {
         </section>
 
         <section className="readings-table">
-          <table className="table-header">
-              <tr>
-                  <td style={{border: "none", width: "30%"}}>Timestamp</td>
-                  <td style={{border: "none", width: "20%"}}>Location</td>
-                  <td style={{border: "none", width: "25%"}}>Temperature (F)</td>
-                  <td style={{border: "none", width: "25%"}}>Humidity (%)</td>
-              </tr>
-          </table>
+        <table className="table-header">
+          <tbody>
+            <tr>
+              <td style={{border: "none", width: "40%"}}>Timestamp</td>
+              <td style={{border: "none", width: "20%"}}>Location</td>
+              <td style={{border: "none", width: "20%"}}>Temp (F)</td>
+              <td style={{border: "none", width: "20%"}}>Humidity (%)</td>
+            </tr>
+          </tbody>
+        </table>
 
           {data.toReversed()}
         </section>
