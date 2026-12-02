@@ -20,11 +20,11 @@ Data, both current and from the last 30 days, will be available through a React-
 The system consists of sensor hardware, a backend API, a database, and a web dashboard.
 
  The diagram below illustrates how sensor readings travel from the
-ESP32/SHT41 devices to the backend API and database, and how the
+ESP32/SHT41 devices to the database, and how the
 dashboard retrieves data for display. Each sensor device also displays
 current readings locally on a 16×2 character LCD.
 
-<img width="1165" height="348" alt="System Architecture - Digital" src="https://github.com/user-attachments/assets/baef9730-991f-4b47-b36f-805a42fe2787" />
+<img width="1159" height="297" alt="System Architecture" src="https://github.com/user-attachments/assets/de318093-2e1b-43c2-8b2a-1f0e1c0eb970" />
 
 ## Initial Data Requirements
 - **Temperature readings** — The temperature, in degrees F (°F), recorded for each monitored room.
@@ -38,8 +38,12 @@ current readings locally on a 16×2 character LCD.
 - **React** — Frontend framework used to build the dashboard interface.
 - **HTML/CSS** — Used to structure and style the dashboard.
 - **JavaScript** — Used to make the dashboard interactive and handle data.
-- **Node.js/Express** — Backend API used to handle communication between the sensor devices, database, and dashboard.
-- **PostgreSQL** — Database used to store sensor readings and historical data.
+- **Supabase** — Database with built-in API, used to store sensor readings and historical data.
 - **ESP32 Feather V2/SHT41** — Sensor hardware used to collect temperature and humidity readings and transmit them over Wi-Fi.
 - **GitHub** — Repository and version control used to store project code and documentation.
 - **Visual Studio Code** — Development environment used to develop and organize code and documentation.
+- **Arduino IDE** — Used to program the ESP32 microcontrollers.
+- **Bambu Studio** — Used to design the 3D-print device casings.
+
+## Live Prototype
+[View the live prototype here](https://afell1.github.io/SECS-Room-Condition-Monitoring-Dashboard/)
