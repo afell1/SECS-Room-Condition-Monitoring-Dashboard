@@ -1,4 +1,5 @@
-import { supabase } from "./supabaseClient"; // keep your existing import path
+
+import { supabase } from "./supabaseClient";
 
 export const fmtTime = (ts) =>
   new Date(ts).toLocaleString("en-US", {
@@ -13,15 +14,35 @@ export const fmtTime = (ts) =>
   });
 
 export async function getReadings() {
-  const { data, error } = await supabase
-    .from("readings_with_room")
-    .select("reading_id, timestamp, room_name, temp_f, humidity_percent")
-    .order("timestamp", { ascending: false })
-    .limit(50);
+  const thirtyDaysAgo = new Date(
+    Date.now() - 30 * 24 * 60 * 60 * 1000
+  ).toISOString();
 
-  if (error) throw error;
+  let allReadings = [];
+  let start = 0;
+  const pageSize = 1000;
 
-  return data.reverse().map((r) => ({
+  while (true) {
+    const { data, error } = await supabase
+      .from("readings_with_room")
+      .select("reading_id, timestamp, room_name, temp_f, humidity_percent")
+      .gte("timestamp", thirtyDaysAgo)
+      .order("timestamp", { ascending: false })
+      .order("reading_id", { ascending: false })
+      .range(start, start + pageSize - 1);
+
+    if (error) throw error;
+
+    allReadings = [...allReadings, ...data];
+
+    if (data.length < pageSize) {
+      break;
+    }
+
+    start += pageSize;
+  }
+
+  return allReadings.reverse().map((r) => ({
     id: r.reading_id,
     timestamp: r.timestamp,
     room: r.room_name,
@@ -38,5 +59,8 @@ export async function getRooms() {
 
   if (error) throw error;
 
-  return data.map((r) => ({ id: r.room_id, room: r.room_name }));
+  return data.map((r) => ({
+    id: r.room_id,
+    room: r.room_name
+  }));
 }

@@ -13,6 +13,7 @@ dist-ssr
 *.local
 .env
 .env.local
+sensor_readings.ino
 
 # Editor directories and files
 .vscode/*

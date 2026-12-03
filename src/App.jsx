@@ -1,3 +1,4 @@
+
 import "./App.css";
 import ViewReadingItem from "./components/RoomInfo.jsx";
 import { useState, useEffect } from "react";
@@ -31,6 +32,15 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Assign a color to each room
+  const roomColors = {
+    KC243: '#46827C',
+    KC267: '#42344F',
+    KC269: '#375738',
+    KC252: '#825F46',
+    KCTEST: '#59183F',
+  };
+
   useEffect(() => {
     async function load() {
       try {
@@ -60,25 +70,25 @@ export default function Dashboard() {
     load();
   }, []);
 
-  const roomColors = {
-    KC243: '#46827C',
-    KC267: '#42344F',
-    KC269: '#375738',
-    KC252: '#825F46',
-    KCTEST: '#59183F',
-  };
-
   const switchView = (event) => {
     setView(event.target.value);
-  }
+  };
 
+  // Filter readings based on selected room
   const filteredReadings =
     view === 'SHOW ALL' ? readings : readings.filter((reading =>
       reading.room === view
     ));
 
-  // Group readings by room
-  const readingsByRoom = filteredReadings.reduce((groups, reading) => {
+  // Get readings from the past 30 days for charts
+  const thirtyDaysAgo = Date.now() - (30 * 24 * 60 * 60 * 1000);
+
+  const chartReadings = filteredReadings.filter(reading =>
+    new Date(reading.timestamp).getTime() >= thirtyDaysAgo
+  );
+
+  // Group chart readings by room
+  const readingsByRoom = chartReadings.reduce((groups, reading) => {
     if (!groups[reading.room]) {
       groups[reading.room] = [];
     }
@@ -87,9 +97,9 @@ export default function Dashboard() {
     return groups;
   }, {});
 
-  // Get all unique timestamps and sort them
+  // Get all unique timestamps and sort chronologically
   const timestamps = [...new Set(
-    filteredReadings.map(reading => reading.timestamp)
+    chartReadings.map(reading => reading.timestamp)
   )].sort((a, b) => new Date(a) - new Date(b));
 
   // Format timestamps for chart labels
@@ -103,14 +113,15 @@ export default function Dashboard() {
         const reading = roomReadings.find(r =>
           r.timestamp === timestamp
         );
-  
+
         return reading ? reading.tempF : null;
       }),
       borderColor: roomColors[room] || 'rgb(100, 100, 100)',
       backgroundColor: roomColors[room] || 'rgb(100, 100, 100)',
+      pointBackgroundColor: roomColors[room] || 'rgb(100, 100, 100)',
       showLine: true,
       tension: 0,
-      pointRadius: 2,
+      pointRadius: 0.5,
     })
   );
 
@@ -127,13 +138,19 @@ export default function Dashboard() {
       }),
       borderColor: roomColors[room] || 'rgb(100, 100, 100)',
       backgroundColor: roomColors[room] || 'rgb(100, 100, 100)',
+      pointBackgroundColor: roomColors[room] || 'rgb(100, 100, 100)',
       showLine: true,
       tension: 0,
-      pointRadius: 2,
+      pointRadius: 0.5,
     })
   );
 
-  const data = filteredReadings.map(reading =>
+  // Show only the 50 most recent readings in the table
+  const tableReadings = [...filteredReadings]
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .slice(0, 50);
+
+  const data = tableReadings.map(reading =>
     <ViewReadingItem
       key={reading.id}
       room={reading.room}
@@ -142,6 +159,86 @@ export default function Dashboard() {
       timestamp={reading.timestamp}
     />
   );
+
+  // Temperature chart options
+  const temperatureOptions = {
+    responsive: true,
+    spanGaps: false,
+    plugins: {
+      title: {
+        display: true,
+        text: 'Temperature by Room'
+      },
+      legend: {
+        display: true
+      },
+      tooltip: {
+        callbacks: {
+          title: (items) => {
+            if (!items.length) return '';
+            return fmtTime(timestamps[items[0].dataIndex]);
+          },
+          label: (context) =>
+            `${context.dataset.label}: ${context.parsed.y} °F`
+        }
+      }
+    },
+    scales: {
+      x: {
+        ticks: {
+          autoSkip: true,
+          maxTicksLimit: 8,
+          maxRotation: 0,
+        }
+      },
+      y: {
+        title: {
+          display: true,
+          text: 'Temperature (°F)'
+        }
+      }
+    }
+  };
+
+  // Humidity chart options
+  const humidityOptions = {
+    responsive: true,
+    spanGaps: false,
+    plugins: {
+      title: {
+        display: true,
+        text: 'Humidity by Room'
+      },
+      legend: {
+        display: true
+      },
+      tooltip: {
+        callbacks: {
+          title: (items) => {
+            if (!items.length) return '';
+            return fmtTime(timestamps[items[0].dataIndex]);
+          },
+          label: (context) =>
+            `${context.dataset.label}: ${context.parsed.y}%`
+        }
+      }
+    },
+    scales: {
+      x: {
+        ticks: {
+          autoSkip: true,
+          maxTicksLimit: 8,
+          maxRotation: 0,
+        }
+      },
+      y: {
+        title: {
+          display: true,
+          text: 'Humidity (%)'
+        }
+      }
+    }
+  };
 
   if (loading) return <p>Loading readings…</p>;
   if (error) return <p>Error loading data: {error.message}</p>;
@@ -172,19 +269,7 @@ export default function Dashboard() {
               labels: labels,
               datasets: temperatureDatasets,
             }}
-            options={{
-              responsive: true,
-              spanGaps: true,
-              plugins: {
-                title: {
-                  display: true,
-                  text: 'Temperature by Room'
-                },
-                legend: {
-                  display: true
-                }
-              },
-            }}
+            options={temperatureOptions}
           />
 
           {/* Humidity Chart */}
@@ -193,19 +278,7 @@ export default function Dashboard() {
               labels: labels,
               datasets: humidityDatasets,
             }}
-            options={{
-              responsive: true,
-              spanGaps: true,
-              plugins: {
-                title: {
-                  display: true,
-                  text: 'Humidity by Room'
-                },
-                legend: {
-                  display: true
-                }
-              },
-            }}
+            options={humidityOptions}
           />
 
         </section>
@@ -222,9 +295,9 @@ export default function Dashboard() {
             </tbody>
           </table>
 
-          {data.toReversed()}
+          {data}
         </section>
       </div>
     </div>
-  )
+  );
 }
