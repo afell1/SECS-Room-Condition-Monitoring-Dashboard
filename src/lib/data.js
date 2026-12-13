@@ -1,4 +1,3 @@
-
 import { supabase } from "./supabaseClient";
 
 export const fmtTime = (ts) =>
@@ -18,31 +17,29 @@ export async function getReadings() {
     Date.now() - 30 * 24 * 60 * 60 * 1000
   ).toISOString();
 
-  let allReadings = [];
-  let start = 0;
+  const allReadings = [];
   const pageSize = 1000;
+  let start = 0;
 
   while (true) {
     const { data, error } = await supabase
       .from("readings_with_room")
       .select("reading_id, timestamp, room_name, temp_f, humidity_percent")
       .gte("timestamp", thirtyDaysAgo)
-      .order("timestamp", { ascending: false })
-      .order("reading_id", { ascending: false })
+      .order("timestamp", { ascending: true })
+      .order("reading_id", { ascending: true })
       .range(start, start + pageSize - 1);
 
     if (error) throw error;
 
-    allReadings = [...allReadings, ...data];
+    allReadings.push(...data);
 
-    if (data.length < pageSize) {
-      break;
-    }
+    if (data.length < pageSize) break;
 
     start += pageSize;
   }
 
-  return allReadings.reverse().map((r) => ({
+  return allReadings.map((r) => ({
     id: r.reading_id,
     timestamp: r.timestamp,
     room: r.room_name,
@@ -61,6 +58,6 @@ export async function getRooms() {
 
   return data.map((r) => ({
     id: r.room_id,
-    room: r.room_name
+    room: r.room_name,
   }));
 }
