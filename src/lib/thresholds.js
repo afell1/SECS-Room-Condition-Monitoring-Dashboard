@@ -8,7 +8,7 @@ export const TEMP_THRESHOLDS = {
 
 export const HUMIDITY_THRESHOLDS = {
   comfortMin: 30,
-  comfortMax: 60,
+  comfortMax: 50,
   alertMin: 30,
-  alertMax: 60,
+  alertMax: 50,
 };
